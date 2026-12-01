@@ -1,0 +1,55 @@
+# dependencies
+node_modules/
+apps/*/node_modules/
+
+# build outputs
+.next/
+apps/*/.next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# env files
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+
+# python cache
+__pycache__/
+*.pyc
+venv/
+apps/*/venv/
+
+# local data
+.supabase/
+n8n/data/
+n8n/files/
+*.sqlite
+*.sqlite-*
+n8n/qrcode*.png
+
+# Link local do projeto na Vercel (vercel link)
+.vercel
+
+# Chaves privadas exportadas (backup do home lab): NUNCA versionar
+*.asc
+*CHAVE-PRIVADA*
+
+# Anexos brutos da revisão final (saídas de ferramentas; o relatório é docs/REVISAO-FINAL.md)
+docs/revisao-final-anexos/
+docs/PROMPT-FABLE-REVISAO-FINAL.md

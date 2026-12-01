@@ -1,0 +1,427 @@
+{
+  "id": "Kb4P8EblM3RYHOdx",
+  "name": "Moedin-IA — Alertas diários (WhatsApp)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "e4d33936-0acc-4748-b927-7068f0091621",
+      "name": "Todo dia às 9h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        420
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/whatsapp_daily_alerts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({}) }}",
+        "options": {}
+      },
+      "id": "1521f75e-b5c6-45b9-987a-41ea020276a7",
+      "name": "Buscar alertas (RPC)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 20 * * 0"
+            }
+          ]
+        }
+      },
+      "id": "e8107f2c-50bb-4a1b-932b-b64d4d05741b",
+      "name": "Domingo às 20h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        640
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/whatsapp_weekly_summaries",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({}) }}",
+        "options": {}
+      },
+      "id": "d42fa62d-0e28-4999-a9d9-86e436ee8b41",
+      "name": "Buscar resumos semanais (RPC)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        640
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// A RPC devolve {alertas:[{user_id, wa_id, external_id, mensagem}]} já deduplicado por message_logs.\n// O resumo semanal é um relatório: ganha o link do painel no fim.\nconst url = ($env.MOEDIN_APP_URL || 'https://moedin-ia.vercel.app') + '/dashboard';\nconst a = $input.first().json.alertas || [];\nreturn a.map(x => ({ json: (String(x.external_id || '').startsWith('alert:week') && !String(x.mensagem).includes(url))\n  ? { ...x, mensagem: String(x.mensagem) + '\\n\\n🔗 Ver no painel: ' + url } : x }));\n"
+      },
+      "id": "21dba681-d6fd-44b9-86f8-a97d5d81d8ed",
+      "name": "Um item por alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.EVOLUTION_API_URL }}/message/sendText/{{ $env.EVOLUTION_INSTANCE }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.EVOLUTION_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ linkPreview: false, number: $json.wa_id, text: $json.mensagem }) }}",
+        "options": {}
+      },
+      "id": "e2165027-c6a9-4b4d-af26-e33b83b3fb56",
+      "name": "Enviar alerta (Evolution)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        420
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/message_logs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ user_id: $('Um item por alerta').item.json.user_id, channel: 'whatsapp', direction: 'out', raw_text: $('Um item por alerta').item.json.mensagem, external_id: $('Um item por alerta').item.json.external_id, parsed_json: { alerta: true } }) }}",
+        "options": {}
+      },
+      "id": "b116bd2c-2c6a-4fdf-aa95-e257f7948eba",
+      "name": "Registrar envio (Supabase)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## 🔔 Alertas diários do Moedin-IA\n> ⛔ **DESLIGADOS desde 30/09/2026** (alerta das 9h desde 20/09). O bot não manda mais nenhuma mensagem por conta própria para os usuários: mensagem iniciada pelo número é o que mais pesa para banimento na Evolution. O aviso de limite agora vem **junto da confirmação do lançamento** (migration 033). Só a busca de cotações (7h10) segue ligada — ela não envia nada.\n\nTodo dia às 9h (America/Sao_Paulo) a RPC `whatsapp_daily_alerts` devolve, por usuário vinculado ao WhatsApp e com notificações ligadas:\n• gastos fixos que **vencem hoje**\n• limite mensal em **≥ 80%** ou **estourado** (uma vez por mês cada)\n• **fatura importada** vencendo em até 2 dias\n\n**Domingo 20h**: resumo semanal (`whatsapp_weekly_summaries`, top 5 categorias e comparação com a semana anterior).\nUsuário pode silenciar/pausar pelo próprio bot (`user_settings.whatsapp_muted_until` / `whatsapp_notifications`).\n\nO envio é registrado em `message_logs` (direction=out, external_id=chave do alerta) — é isso que impede repetir o mesmo alerta. Sem alertas → o Code devolve 0 itens e nada é enviado.\n\n**7h10 — cotações.** Busca o câmbio do dia numa API pública e gratuita (sem chave) e guarda em `fx_rates`. É o que deixa o bot aceitar *\"gastei 40 dólares\"*. Se a API falhar, o dia passa com a cotação anterior em vez de quebrar o fluxo.",
+        "height": 1000,
+        "width": 1320,
+        "color": 5
+      },
+      "id": "31468e75-7bba-4b8b-a4dd-92ff021e9d46",
+      "name": "nota-alertas",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7,
+              "triggerAtMinute": 10
+            }
+          ]
+        }
+      },
+      "id": "97c35d5d-1e04-58da-8a67-28298b61e94e",
+      "name": "Todo dia às 7h10",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://open.er-api.com/v6/latest/BRL",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "7b5037d2-a124-570b-a5fa-bce21a89bed9",
+      "name": "Cotações do dia (API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        860
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/whatsapp_fx_upsert",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_rates: $json.rates || null }) }}",
+        "options": {}
+      },
+      "id": "3f6613d2-914b-5ea1-b63d-da524b3c8955",
+      "name": "Guardar cotações (RPC)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fonte principal: open.er-api.com (base BRL: 1 BRL = r unidades da moeda), que é o formato que\n// whatsapp_fx_upsert espera. Se ela falhar ou vier sem taxas, usa a AwesomeAPI como reserva\n// (dá quantos reais vale 1 unidade da moeda) e converte para o mesmo formato (r = 1 / bid).\n// Só sai daqui dado público de câmbio; nenhum dado de usuário vai para essas APIs.\nconst p = $input.first().json || {};\nif (p.result === 'success' && p.rates && Object.keys(p.rates).length > 10) {\n  return [{ json: { fonte: 'open.er-api.com', rates: p.rates } }];\n}\nconst moedas = ['USD', 'EUR', 'GBP', 'ARS', 'CLP', 'UYU', 'PYG', 'JPY', 'CAD', 'AUD', 'CHF', 'CNY', 'MXN', 'COP'];\ntry {\n  const r = await this.helpers.httpRequest({\n    url: 'https://economia.awesomeapi.com.br/json/last/' + moedas.map(m => m + '-BRL').join(','),\n    json: true, timeout: 20000,\n  });\n  const rates = {};\n  for (const v of Object.values(r || {})) {\n    const bid = Number(v && v.bid);\n    if (v && v.code && bid > 0) rates[v.code] = 1 / bid;\n  }\n  if (Object.keys(rates).length) return [{ json: { fonte: 'awesomeapi', rates } }];\n} catch (e) { /* as duas fontes falharam: não grava nada e a cotação antiga envelhece */ }\nreturn [{ json: { fonte: null, rates: null } }];"
+      },
+      "id": "99bb1a18-0137-4ff7-b169-07fdd8996f0a",
+      "name": "Escolher cotações",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        330,
+        1020
+      ]
+    }
+  ],
+  "connections": {
+    "Todo dia às 9h": {
+      "main": [
+        [
+          {
+            "node": "Buscar alertas (RPC)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar alertas (RPC)": {
+      "main": [
+        [
+          {
+            "node": "Um item por alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Um item por alerta": {
+      "main": [
+        [
+          {
+            "node": "Enviar alerta (Evolution)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar alerta (Evolution)": {
+      "main": [
+        [
+          {
+            "node": "Registrar envio (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Domingo às 20h": {
+      "main": [
+        [
+          {
+            "node": "Buscar resumos semanais (RPC)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar resumos semanais (RPC)": {
+      "main": [
+        [
+          {
+            "node": "Um item por alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Todo dia às 7h10": {
+      "main": [
+        [
+          {
+            "node": "Cotações do dia (API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cotações do dia (API)": {
+      "main": [
+        [
+          {
+            "node": "Escolher cotações",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escolher cotações": {
+      "main": [
+        [
+          {
+            "node": "Guardar cotações (RPC)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 300,
+    "errorWorkflow": "VvStsIFCMWpV7YUu"
+  },
+  "meta": {},
+  "tags": []
+}

@@ -1,0 +1,46 @@
+%%{init: {'theme':'neutral','flowchart':{'curve':'basis'}}}%%
+flowchart TB
+  subgraph S1["1 · Recepção"]
+    direction LR
+    W[Webhook<br/>da Evolution] --> G{Token<br/>válido?}
+    G -- não --> R401[401]
+    G -- sim --> N[Normalizar payload] --> F{Grupo, próprio<br/>ou repetido?}
+    F -- sim --> IGN[Ignorar]
+  end
+  subgraph S2["2 · Identificação"]
+    direction LR
+    U[Resolver usuário<br/>pelo número] --> V{Vinculado?}
+    V -- não --> ACT[Ativar por código<br/>com limite de tentativas]
+    V -- sim --> RL{Limite de<br/>mensagens?}
+  end
+  subgraph S3["3 · Mídia vira texto"]
+    direction LR
+    T{Tipo} --> TX[Texto]
+    T --> IMG[Foto → Claude]
+    T --> AUD[Áudio → Whisper]
+    T --> PDF[PDF → Claude]
+  end
+  subgraph S4["4 · Buffer"]
+    direction LR
+    B[Redis guarda<br/>a mensagem] --> WT[Espera 3 s] --> L{Sou a<br/>última?}
+    L -- sim --> C[Consolida<br/>mensagens]
+  end
+  subgraph S5["5 · Rota e agente"]
+    direction LR
+    RR{Rota rápida?}
+    RR -- "oi, ajuda, link" --> FIX[Texto pronto]
+    RR -- "relatório" --> PDFR[Monta o PDF<br/>sem IA]
+    RR -- demais --> AG[Agente Claude<br/>memória no Redis]
+    AG <--> TOOLS[27 ferramentas<br/>= funções do banco]
+  end
+  subgraph S6["6 · Resposta"]
+    direction LR
+    GO[Guarda de saída<br/>remove links externos] --> SEND[Envia pela Evolution] --> LOG[Registra log]
+  end
+  ERR[7 · Erros<br/>aviso amigável + alerta]
+  S1 --> S2 --> S3 --> S4 --> S5
+  FIX --> GO
+  AG --> GO
+  PDFR --> SEND
+  AG -. falha .-> ERR
+  TOOLS --> DB[(Supabase<br/>RPC)]
